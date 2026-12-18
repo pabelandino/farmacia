@@ -11,7 +11,7 @@ import {
 } from './charts/horizonOptions';
 import { LABELS } from '../constants/labels';
 import { DashboardReport } from '../types/reports';
-import { formatChartDay } from '../utils/dates';
+import { formatChartMonth } from '../utils/dates';
 import { formatCount, formatMoney } from '../utils/numbers';
 
 function ChartLegend({ items }: { items: Array<{ name: string; value: string; color: string }> }) {
@@ -32,7 +32,7 @@ function ChartLegend({ items }: { items: Array<{ name: string; value: string; co
 
 export function DashboardCharts({ data }: { data: DashboardReport | null }) {
   const days = data?.salesByDay || [];
-  const categories = useMemo(() => days.map((row) => formatChartDay(row.date)), [days]);
+  const categories = useMemo(() => days.map((row) => formatChartMonth(row.date)), [days]);
   const top = data?.topProducts || [];
 
   const lineOptions = useMemo(() => lineChartOptions(categories, formatMoney), [categories]);
@@ -69,7 +69,7 @@ export function DashboardCharts({ data }: { data: DashboardReport | null }) {
             height={320}
             options={lineOptions}
             series={[
-              { name: LABELS.todaySales, data: days.map((row) => Number((row.cash + row.credit).toFixed(2))) },
+              { name: LABELS.yearSales, data: days.map((row) => Number((row.cash + row.credit).toFixed(2))) },
               { name: LABELS.profitAmount, data: days.map((row) => row.profit) },
             ]}
           />

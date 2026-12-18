@@ -100,7 +100,10 @@ export type ExpiredProductRow = {
 
 export type DashboardReport = {
   days: number;
+  from?: string;
+  to?: string;
   todaySales: number;
+  yearSales?: number;
   cashTotal: number;
   creditTotal: number;
   receivable: number;

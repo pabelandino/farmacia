@@ -28,6 +28,15 @@ export function backupFileName(at = new Date()) {
 
 const MONTHS_SHORT = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'] as const;
 
+/** Chart axis label: Ene */
+export function formatChartMonth(value: string) {
+  const raw = String(value).trim();
+  const parts = raw.split('-');
+  const month = Number(parts.length >= 2 ? parts[1] : parts[0]);
+  if (!month || month < 1 || month > 12) return raw;
+  return MONTHS_SHORT[month - 1];
+}
+
 /** Chart axis label: 05 - Nov */
 export function formatChartDay(value: string) {
   const raw = String(value).trim();

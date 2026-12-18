@@ -25,6 +25,7 @@ export default function DashboardPage() {
     <div className="grid gap-4">
       <StatCards
         items={labeledStats([
+          ['yearSales', data ? formatMoney(data.yearSales ?? ((data.cashTotal || 0) + (data.creditTotal || 0))) : '0.00', 'yearSalesHint'],
           ['todaySales', data ? formatMoney(data.todaySales) : '0.00', 'todaySalesHint'],
           ['cashSale', data ? formatMoney(data.cashTotal) : '0.00', 'cashSaleHint'],
           ['credit', data ? formatMoney(data.creditTotal) : '0.00', 'creditHint'],

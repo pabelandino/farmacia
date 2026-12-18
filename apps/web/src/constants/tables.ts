@@ -116,15 +116,16 @@ export const VOID_INVOICE_COLUMNS = [
 ] as const satisfies readonly TableColumn[];
 
 export const PRODUCT_PICKER_COLUMNS = [
-  { key: 'sku', className: 'w-[12%]' },
-  { key: 'product', className: 'w-[21%]' },
-  { key: 'generic', className: 'w-[17%]' },
-  { key: 'brandLab', className: 'w-[12%]' },
+  { key: 'sku', className: 'w-[11%]' },
+  { key: 'product', className: 'w-[18%]' },
+  { key: 'generic', className: 'w-[14%]' },
+  { key: 'brandLab', className: 'w-[11%]' },
+  { key: 'category', className: 'w-[12%]' },
   { key: 'existence', className: 'w-[7%]' },
   { key: 'dispatch', className: 'w-[7%]' },
-  { key: 'price1', className: 'w-[7%]' },
-  { key: 'price2', className: 'w-[7%]' },
-  { key: 'actions', className: 'w-[10%]' },
+  { key: 'price1', className: 'w-[6%]' },
+  { key: 'price2', className: 'w-[6%]' },
+  { key: 'actions', className: 'w-[8%]' },
 ] as const satisfies readonly TableColumn[];
 
 export const PRODUCT_LIST_COLUMNS = [

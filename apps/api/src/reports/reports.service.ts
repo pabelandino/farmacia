@@ -103,10 +103,12 @@ export class ReportsService {
     };
   }
 
-  async dashboard(days = 14) {
+  async dashboard() {
     const todayKey = calendarDateIso();
-    const from = calendarDateUtc(todayKey);
-    from.setUTCDate(from.getUTCDate() - (days - 1));
+    const yearStart = `${todayKey.slice(0, 4)}-01-01`;
+    const from = new Date(`${yearStart}T00:00:00.000Z`);
+    const to = new Date(`${todayKey}T00:00:00.000Z`);
+    const currentMonth = Number(todayKey.slice(5, 7));
 
     const expiry = expiryWindow(todayKey);
     const expiryWhere: Prisma.IntakeLineWhereInput = {
@@ -115,19 +117,21 @@ export class ReportsService {
         lte: new Date(`${expiry.to}T00:00:00.000Z`),
       },
     };
+    const yearWhere = { date: { gte: from, lte: to } };
 
-    const [invoices, lowStockCount, productCount, creditOpen, expiredLotRows] = await Promise.all([
-      this.prisma.invoice.findMany({
-        where: { date: { gte: from }, status: { not: InvoiceStatus.VOID } },
-        select: {
-          date: true,
-          total: true,
-          paymentMethod: true,
-          status: true,
-          profit: true,
-          cashAmount: true,
-          cardAmount: true,
-        },
+    const [invoiceGroups, top, lowStockCount, productCount, creditOpen, expiredLotRows] = await Promise.all([
+      this.prisma.invoice.groupBy({
+        by: ['date', 'paymentMethod', 'status'],
+        where: { ...yearWhere, status: { not: InvoiceStatus.VOID } },
+        _sum: { total: true, profit: true, cashAmount: true, cardAmount: true },
+        _count: { _all: true },
+      }),
+      this.prisma.invoiceItem.groupBy({
+        by: ['productName'],
+        where: { invoice: { ...yearWhere, status: InvoiceStatus.PAID } },
+        _sum: { quantity: true, amount: true },
+        orderBy: { _sum: { amount: 'desc' } },
+        take: 15,
       }),
       this.prisma.$queryRaw<Array<{ c: bigint }>>`SELECT COUNT(*)::bigint AS c FROM products WHERE stock <= "minQty"`.then((rows) => Number(rows[0]?.c || 0)),
       this.prisma.product.count(),
@@ -145,55 +149,53 @@ export class ReportsService {
       }),
     ]);
 
-    const emptyDay = () => ({ cash: 0, credit: 0, profit: 0, invoices: 0, cashPay: 0, cardPay: 0 });
-    const byDay = new Map<string, ReturnType<typeof emptyDay>>();
-    for (let i = 0; i < days; i++) {
-      const day = new Date(from);
-      day.setUTCDate(from.getUTCDate() + i);
-      byDay.set(day.toISOString().slice(0, 10), emptyDay());
+    const emptyBucket = () => ({ cash: 0, credit: 0, profit: 0, invoices: 0, cashPay: 0, cardPay: 0 });
+    const byMonth = new Map<string, ReturnType<typeof emptyBucket>>();
+    const year = todayKey.slice(0, 4);
+    for (let month = 1; month <= currentMonth; month++) {
+      byMonth.set(`${year}-${String(month).padStart(2, '0')}`, emptyBucket());
     }
     let cashTotal = 0;
     let creditTotal = 0;
     let cashPayTotal = 0;
     let cardPayTotal = 0;
-    for (const invoice of invoices) {
-      const key = new Date(invoice.date).toISOString().slice(0, 10);
-      const bucket = byDay.get(key);
-      const amount = Number(invoice.total);
+    let todaySales = 0;
+    for (const row of invoiceGroups) {
+      const dayKey = row.date.toISOString().slice(0, 10);
+      const monthKey = dayKey.slice(0, 7);
+      const bucket = byMonth.get(monthKey);
+      const amount = Number(row._sum.total || 0);
+      const profit = Number(row._sum.profit || 0);
+      const cashPay = Number(row._sum.cashAmount || 0);
+      const cardPay = Number(row._sum.cardAmount || 0);
+      const invoices = row._count._all;
+      const isCredit = row.paymentMethod === 'Credito' || row.status === InvoiceStatus.CREDIT;
+      if (dayKey === todayKey) todaySales += amount;
+      cashPayTotal += cashPay;
+      cardPayTotal += cardPay;
+      if (isCredit) creditTotal += amount;
+      else cashTotal += amount;
       if (!bucket) continue;
-      bucket.invoices += 1;
-      bucket.profit += Number(invoice.profit);
-      bucket.cashPay += Number(invoice.cashAmount);
-      bucket.cardPay += Number(invoice.cardAmount);
-      cashPayTotal += Number(invoice.cashAmount);
-      cardPayTotal += Number(invoice.cardAmount);
-      if (invoice.paymentMethod === 'Credito' || invoice.status === InvoiceStatus.CREDIT) {
-        bucket.credit += amount;
-        creditTotal += amount;
-      } else {
-        bucket.cash += amount;
-        cashTotal += amount;
-      }
+      bucket.invoices += invoices;
+      bucket.profit += profit;
+      bucket.cashPay += cashPay;
+      bucket.cardPay += cardPay;
+      if (isCredit) bucket.credit += amount;
+      else bucket.cash += amount;
     }
 
-    const top = await this.prisma.invoiceItem.groupBy({
-      by: ['productName'],
-      where: { invoice: { date: { gte: from }, status: InvoiceStatus.PAID } },
-      _sum: { quantity: true, amount: true },
-      orderBy: { _sum: { amount: 'desc' } },
-      take: 15,
-    });
-
-    const receivable = creditOpen.reduce((sum, row) => sum + Number(row.total) - Number(row.advanceAmount), 0);
-    const today = byDay.get(todayKey) || emptyDay();
     const remainingByLot = await this.remainingByLineId(expiredLotRows.map((row) => row.productId));
     const openExpired = expiredLotRows
       .map((row) => this.mapExpiredLot(row, expiry.to, remainingByLot.get(row.id) ?? 0))
       .filter((row) => row.remaining > 0);
+    const receivable = creditOpen.reduce((sum, row) => sum + Number(row.total) - Number(row.advanceAmount), 0);
 
     return {
-      days,
-      todaySales: Number((today.cash + today.credit).toFixed(2)),
+      days: currentMonth,
+      from: yearStart,
+      to: todayKey,
+      todaySales: Number(todaySales.toFixed(2)),
+      yearSales: Number((cashTotal + creditTotal).toFixed(2)),
       cashTotal: Number(cashTotal.toFixed(2)),
       creditTotal: Number(creditTotal.toFixed(2)),
       receivable: Number(receivable.toFixed(2)),
@@ -203,7 +205,7 @@ export class ReportsService {
       expiredFrom: expiry.from,
       expiredTo: expiry.to,
       expiredProducts: openExpired.slice(0, 15),
-      salesByDay: [...byDay.entries()].map(([date, values]) => ({
+      salesByDay: [...byMonth.entries()].map(([date, values]) => ({
         date,
         cash: Number(values.cash.toFixed(2)),
         credit: Number(values.credit.toFixed(2)),

@@ -38,6 +38,7 @@ export function ProductPickerTable({
             const isSelected = selected?.has(product.id) ?? false;
             const generic = product.generic || '—';
             const brand = product.brand || '—';
+            const category = product.line || '—';
             return (
               <tr
                 key={product.id}
@@ -55,6 +56,9 @@ export function ProductPickerTable({
                 </td>
                 <td className={pickerWrapTdClass} title={brand}>
                   <span className="block wrap-break-word">{brand}</span>
+                </td>
+                <td className={pickerWrapTdClass} title={category}>
+                  <span className="block wrap-break-word">{category}</span>
                 </td>
                 <td className={`${pickerTdClass} ${outOfStock ? zeroStockClass : ''}`}>{existence.toFixed(2)}</td>
                 <td className={pickerTdClass}>{toNumber(product.dispatchQty).toFixed(2)}</td>

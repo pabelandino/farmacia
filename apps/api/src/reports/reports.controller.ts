@@ -29,8 +29,8 @@ export class ReportsController {
 
   @Get('dashboard')
   @RequirePermission('dashboard')
-  dashboard(@Query('days') days?: string) {
-    return this.reports.dashboard(Number(days) || 14);
+  dashboard() {
+    return this.reports.dashboard();
   }
 
   @Get('receivables')
